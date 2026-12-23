@@ -1,7 +1,8 @@
 import { BLOG_BASE_PATH, SITE_URL } from '../constants';
 import { blog } from '../lib/blog-client';
 
-export const revalidate = 3600;
+// Render on request so a missing or failing blog API never breaks the build.
+export const dynamic = 'force-dynamic';
 
 function escapeXml(value: string): string {
   return value
@@ -16,7 +17,12 @@ export async function GET(request: Request): Promise<Response> {
   // Sitemaps require absolute URLs. Prefer NEXT_PUBLIC_SITE_URL; fall back to the
   // request origin so the sitemap is never emitted with relative <loc> values.
   const baseUrl = SITE_URL || new URL(request.url).origin;
-  const entries = await blog.getSitemapEntries();
+  let entries: Awaited<ReturnType<typeof blog.getSitemapEntries>> = [];
+  try {
+    entries = await blog.getSitemapEntries();
+  } catch (error) {
+    console.error('blog sitemap: could not load articles', error);
+  }
 
   const urls = entries
     .map((entry) => {
